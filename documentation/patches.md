@@ -107,6 +107,30 @@ You can also use the following code to allow the player to continue the story vi
 choices.add(" ", 0, true, true);
 ```
 
+## audioplayer.js
+
+Adds tags for playing and controlling audio. Calico looks for files in `defaultaudiolocation` (by default, a folder called "music"), and uses `defaultaudioformat` (".mp3") if you leave off the file type.
+
+| Tag | What it does | Options |
+| --- | --- | --- |
+| `#play: song` | Plays a track on a loop | `fadein`, `fadeout`, `delay` |
+| `#playonce: song` | Plays a track once | `fadein`, `fadeout`, `delay` |
+| `#pause: song` | Fades a track to silence. It keeps running underneath | `duration` |
+| `#resume: song` | Fades a paused track back in | `duration` |
+| `#stop: song` | Fades a track out and stops it | `duration` |
+| `#volume: 0.2` | Sets the volume of all tracks, from 0 to 1 (0.5 by default) | `duration` |
+
+Leave out the name to pause, resume or stop every track. All times are in milliseconds, and options go after `>>`:
+
+```
+#play: act2 >> delay: 1500, fadein: 500
+#stop >> duration: 250
+```
+
+By default, playing a new track stops the previous one. Set `options.audioplayer_allowmultipletracks = true` to layer them.
+
+Browsers block audio until the player has interacted with the page. The volume isn't saved: after a reload it returns to the default, unless you add `"volume"` to `options.memorycard_applymostrecenttag`.
+
 ## shorthandclasstags.js
 
 To create a shorthand class tag, you'll need to add it to `options.shorthandclasstags_tags`. 

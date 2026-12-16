@@ -7,7 +7,7 @@ A tag indicates to Calico that you want the engine to do something - maybe you w
 ## Options
 More information on how to use tags can be found [here](https://github.com/elliotherriman/calico/blob/main/documentation/getting%20started.md#tags).
 
-Some tags can be customised via options, which by convention are separated with a ">>". For example, in `musicplayer.js`, you can delay a track by using the `delay` option.
+Some tags can be customised via options, which by convention are separated with a ">>". For example, in `audioplayer.js`, you can delay a track by using the `delay` option.
 
 ```
 #play: act4 >> delay: 500

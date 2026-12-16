@@ -53,13 +53,13 @@ var options = {
 Tags.add("play", function(story, property)
 {
 	property = process(story, property);
-	audio.play(story, property, property.options); 
+	if (property.name) audio.play(story, property, property.options); 
 });
 
 Tags.add("playonce", function(story, property)
 {
 	property = process(story, property);
-	audio.play(story, property, property.options, false); 
+	if (property.name) audio.play(story, property, property.options, false); 
 });
 
 Tags.add("pause", function(story, property)
@@ -80,18 +80,19 @@ Tags.add("stop", function(story, property)
 	audio.stop(story, property, property.options); 
 });
 
+// #volume: 0.2 sets the volume of every track, from 0 to 1
 Tags.add("volume", function(story, property)
 {
-	audio.volume(story, property, property.options); 
+	property = process(story, property);
+	audio.setVolume(parseFloat(property.name), number(property.options.duration, story.options.audioplayer_fadein));
 });
 
+// always returns an object with a name (which may be empty) and options
 function process(story, property)
 {
 	property = getTagOptions(property);
 
-	if (!property.value || !property.value[0]) return false;
-
-	property.name = property.value[0][0] || "";
+	property.name = (property.value && property.value[0] && property.value[0][0].trim()) || "";
 
 	if (property.name)
 	{
@@ -101,6 +102,24 @@ function process(story, property)
 	}
 
 	return property;
+}
+
+// like parseFloat, but with a fallback that doesn't override 0
+function number(value, fallback)
+{
+	value = parseFloat(value);
+	return isNaN(value) ? fallback : value;
+}
+
+// fades from whatever the track's volume currently is
+function fadeTo(sound, volume, duration)
+{
+	var current = sound.volume();
+
+	// howler never finishes a fade between two identical volumes,
+	// so set it directly (which also cancels any fade in progress)
+	if (current === volume || duration <= 0) sound.volume(volume);
+	else sound.fade(current, volume, duration);
 }
 
 class audio
@@ -121,20 +140,21 @@ class audio
 
 	static play(story, file, options = {}, loop = true)
 	{	
-		options.fadein = parseFloat(options.fadein) || story.options.audioplayer_fadein;
-		options.fadeout = parseFloat(options.fadeout) || story.options.audioplayer_fadeout;
-		options.delay = parseFloat(options.delay) || 0;
+		options.fadein = number(options.fadein, story.options.audioplayer_fadein);
+		options.fadeout = number(options.fadeout, story.options.audioplayer_fadeout);
+		options.delay = number(options.delay, 0);
 		
-		if (!story.options.audioplayer_allowmultipletracks && audio.sounds.size)
+		if (!story.options.audioplayer_allowmultipletracks)
 		{
-			audio.sounds.forEach((sounds) =>
-			{
-				clearTimeout(options.fadeout);
-			});
-
 			audio.stop(story);
 
-			options.delay += options.fadeout;
+			// if something is still fading out, wait for it
+			if (audio.sounds.size) options.delay += options.fadeout;
+		}
+		// otherwise, only replace an earlier copy of this same track
+		else if (audio.sounds.has(file.name))
+		{
+			audio.stop(story, file);
 		}
 
 		var sound = new Howl({
@@ -145,89 +165,113 @@ class audio
 
 		audio.sounds.set(file.name, sound);
 
+		// called when the track starts, and again each time it loops
 		sound.on('play', function()
 		{
-			sound.fade(0, audio.volume, options.fadein);
+			clearTimeout(sound.endTimer);
+
+			if (sound.stopping) return;
+			if (sound.paused) return sound.volume(0);
+
+			sound.volume(0);
+			fadeTo(sound, audio.volume, options.fadein);
 			
-			sound.fadeout = setTimeout(function()
+			sound.endTimer = setTimeout(function()
 			{ 
-				sound.fade(audio.volume, 0, options.fadein);
+				if (!sound.paused) fadeTo(sound, 0, options.fadein);
 			}, (sound.duration() - sound.seek()) * 1000 - options.fadeout);
 		});
 
-		setTimeout(function() 
+		// forget tracks that finish by themselves
+		if (!loop) sound.on('end', () => audio.forget(file.name, sound));
+
+		sound.startTimer = setTimeout(function() 
 		{
 			sound.play();
 		}, options.delay);
 	}
 
+	static forget(name, sound)
+	{
+		clearTimeout(sound.endTimer);
+		// the name may belong to a newer track by now
+		if (audio.sounds.get(name) === sound) audio.sounds.delete(name);
+	}
+
+	// the tracks a tag applies to: the named one, or all of them
+	static select(file)
+	{
+		var tracks = Array.from(audio.sounds);
+		if (file && file.name) tracks = tracks.filter(([name]) => name === file.name);
+		return tracks.filter(([name, sound]) => !sound.stopping);
+	}
+
 	static stop(story, file, options = {})
 	{
-		options.duration = parseFloat(options.duration) || story.options.audioplayer_fadeout;
+		var duration = number(options.duration, story.options.audioplayer_fadeout);
 
-		if (file)
+		audio.select(file).forEach(([name, sound]) =>
 		{
-			var track = audio.sounds.get(file.name);
-			if (track) kill(track, options);
-		}
-		else
-		{
-			audio.sounds.forEach((file) => kill(file, options));
-		}
+			sound.stopping = true;
+			clearTimeout(sound.startTimer);
+			clearTimeout(sound.endTimer);
 
-		function kill(sound, options = {})
-		{
-			if (sound.fadeout) clearTimeout(sound.fadeout);
-			sound.fade(audio.volume, 0, options.duration);
+			// nothing to fade out if it hasn't started yet
+			if (!sound.playing())
+			{
+				sound.off();
+				if (sound.state() === "loaded") sound.stop();
+				else sound.unload();
+				audio.forget(name, sound);
+				return;
+			}
+
+			fadeTo(sound, 0, duration);
 			setTimeout(function() 
-				{ 
-					sound.stop(); 
-					audio.sounds.delete(sound);
-				}, options.duration);
-		}
+			{ 
+				sound.stop(); 
+				audio.forget(name, sound);
+			}, duration);
+		});
 	}
 
 	static pause(story, file, options = {})
 	{
-		options.duration = parseFloat(options.duration) || story.options.audioplayer_fadeout;
+		var duration = number(options.duration, story.options.audioplayer_fadeout);
 
-		if (file)
+		audio.select(file).forEach(([name, sound]) =>
 		{
-			var track = audio.sounds.get(file.name);
-			if (track) track.fade(audio.volume, 0, options.duration);
-		}
-		else
-		{
-			audio.sounds.forEach((track) => track.fade(audio.volume, 0, options.duration));
-		}		
+			sound.paused = true;
+			// a track that hasn't started will start silently
+			if (sound.playing()) fadeTo(sound, 0, duration);
+		});
 	}
 
 	static resume(story, file, options = {})
 	{
-		options.duration = parseFloat(options.duration) || story.options.audioplayer_fadein;
+		var duration = number(options.duration, story.options.audioplayer_fadein);
 
-		if (file)
+		audio.select(file).forEach(([name, sound]) =>
 		{
-			var track = audio.sounds.get(file.name);
-			if (track) track.fade(0, audio.volume, options.duration);
-		}
-		else
-		{
-			audio.sounds.forEach((track) => track.fade(0, audio.volume, options.duration));
-		}
+			sound.paused = false;
+			if (sound.playing()) fadeTo(sound, audio.volume, duration);
+		});
 	}
 
 	static get volume ()
 	{
-		if (!audio._volume) audio._volume = 0.5;
-		return audio._volume;
+		return audio._volume === undefined ? 0.5 : audio._volume;
 	}
 
-	static set volume (value)
+	static setVolume (value, duration)
 	{
-		if (!value) return;
-		audio.sounds.forEach((track) => track.fade(audio.volume, value))
-		audio._volume = value;
+		if (isNaN(value)) return;
+		audio._volume = Math.min(Math.max(value, 0), 1);
+
+		audio.select().forEach(([name, sound]) =>
+		{
+			if (!sound.paused && sound.playing()) fadeTo(sound, audio._volume, duration);
+		});
 	}
 }
 

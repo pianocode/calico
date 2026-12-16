@@ -1368,6 +1368,18 @@ class Tags
 
 		// detect and handles tags of the form "#X" or "#X: Y"
 		var splitTag = splitAtCharacter(inputString, ":");
+
+		// handles tags with options but no value, like "#X >> Y: Z",
+		// where the first ":" belongs to the options
+		var optionsIndex = inputString.indexOf(">>");
+		if (splitTag && !Tags.functions[splitTag.before] && optionsIndex > 0)
+		{
+			var name = inputString.substr(0, optionsIndex).trim().toLowerCase();
+			if (Tags.functions[name])
+			{
+				splitTag = {before: name, after: inputString.substr(optionsIndex).trim()};
+			}
+		}
 		
 		// make sure that there's still a tag?
 		// not sure if this is necessary but i'm leavin' it
