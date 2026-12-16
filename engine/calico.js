@@ -65,7 +65,7 @@ var options =
 credit({
 	emoji: "🐈",
 	name: "Calico",
-	version: "2.0.1",
+	version: "2.1.0-dev",
 	description: ["An interactive fiction engine built from patchwork and ink stains.", "Want to write a game like this one? Check out the project at https://elliotherriman.itch.io/calico.", "Trans rights are human rights. 🏳️‍⚧✨️"],
 	licences: {
 		self: "2021 Elliot Herriman",
@@ -158,7 +158,7 @@ class Story
 						
 						// anyway, now we have to search our ink for any INCLUDEs
 						let includeFiles = new Set(Array.from(
-							storyContent.matchAll(/^\s*INCLUDE (.+\.ink)\s*/gi), m => m["1"]
+							storyContent.matchAll(/^\s*INCLUDE (.+\.ink)\s*/gim), m => m["1"]
 						));
 
 						// and iterate through the ones we find,
@@ -934,7 +934,7 @@ class Queue
 			notify("element addclass", {element: this.contents[index], class: className, queue: this}, this.story.outerdiv);
 			
 			// and apply the class
-			this.contents[index].classList.add(...className);
+			this.contents[index].classList.add(...[].concat(className));
 		}
 	}
 
@@ -1368,6 +1368,18 @@ class Tags
 
 		// detect and handles tags of the form "#X" or "#X: Y"
 		var splitTag = splitAtCharacter(inputString, ":");
+
+		// handles tags with options but no value, like "#X >> Y: Z",
+		// where the first ":" belongs to the options
+		var optionsIndex = inputString.indexOf(">>");
+		if (splitTag && !Tags.functions[splitTag.before] && optionsIndex > 0)
+		{
+			var name = inputString.substr(0, optionsIndex).trim().toLowerCase();
+			if (Tags.functions[name])
+			{
+				splitTag = {before: name, after: inputString.substr(optionsIndex).trim()};
+			}
+		}
 		
 		// make sure that there's still a tag?
 		// not sure if this is necessary but i'm leavin' it
@@ -1860,14 +1872,15 @@ TextAnimation.add("none",
 	{
 		options: { },
 		
-		added: function() 
+		added: function(el) 
 		{
-			Element.show(this);
+			Element.show(el);
 		},
 
-		show: function() 
+		show: function(el) 
 		{
-			Element.rendered(this);
+			el.style.opacity = "";
+			Element.rendered(el);
 		},
 
 		rendered: function()
@@ -1875,9 +1888,9 @@ TextAnimation.add("none",
 
 		},
 
-		hide: function() 
+		hide: function(el) 
 		{
-			Element.remove(this);
+			Element.remove(el);
 		},
 	}
 );
@@ -2349,7 +2362,7 @@ function splitAtCharacter(text, character)
 		// return it, and the value after
 		return {
 					before: text.substr(0, splitIndex).trim(),
-					after: text.substr(splitIndex+1).trim()
+					after: text.substr(splitIndex+character.length).trim()
 				};
 	}
 }

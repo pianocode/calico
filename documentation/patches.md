@@ -16,6 +16,22 @@ options.memorycard_applymostrecenttag.push("play", "resume", "pause", "stop");
 
 ## parallaxframes.js
 
+Creates frames: stacks of images that move at different speeds as the player moves their mouse, or their finger on a touch screen, giving a sense of depth.
+
+Import the patch, then use `#frame` in your ink, listing the images from back to front:
+
+```
+#frame: park_bg2:2, corridor_fg3:3, park_fg2:4
+```
+
+The number after each name sets the layer's depth: the larger it is, the less the layer moves. If you leave it out, the layer's position in the list is used (1 for the first, 2 for the second, and so on). Images are found the same way as with `#image`.
+
+You can set a frame's height with the `height` option:
+
+```
+#frame: park_bg2:2, park_fg2:4 >> height: 300px
+```
+
 While `parallaxframes.js` will run without configuration, it won't display properly without some custom CSS code.
 
 The following code was used in Winter. Feel free to edit the `height` and `min-height` variables to suit.
@@ -106,6 +122,30 @@ You can also use the following code to allow the player to continue the story vi
 ```js
 choices.add(" ", 0, true, true);
 ```
+
+## audioplayer.js
+
+Adds tags for playing and controlling audio. Calico looks for files in `defaultaudiolocation` (by default, a folder called "music"), and uses `defaultaudioformat` (".mp3") if you leave off the file type.
+
+| Tag | What it does | Options |
+| --- | --- | --- |
+| `#play: song` | Plays a track on a loop | `fadein`, `fadeout`, `delay` |
+| `#playonce: song` | Plays a track once | `fadein`, `fadeout`, `delay` |
+| `#pause: song` | Fades a track to silence. It keeps running underneath | `duration` |
+| `#resume: song` | Fades a paused track back in | `duration` |
+| `#stop: song` | Fades a track out and stops it | `duration` |
+| `#volume: 0.2` | Sets the volume of all tracks, from 0 to 1 (0.5 by default) | `duration` |
+
+Leave out the name to pause, resume or stop every track. All times are in milliseconds, and options go after `>>`:
+
+```
+#play: act2 >> delay: 1500, fadein: 500
+#stop >> duration: 250
+```
+
+By default, playing a new track stops the previous one. Set `options.audioplayer_allowmultipletracks = true` to layer them.
+
+Browsers block audio until the player has interacted with the page. The volume isn't saved: after a reload it returns to the default, unless you add `"volume"` to `options.memorycard_applymostrecenttag`.
 
 ## shorthandclasstags.js
 

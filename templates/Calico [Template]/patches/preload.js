@@ -107,14 +107,13 @@ Patches.add(function(content)
 			{
 				if (match["1"]) 
 				{
-					for (var file of match["1"].split(", "))
+					// options come after ">>", and aren't files
+					for (var file of match["1"].split(">>")[0].split(", "))
 					{
-						if (file.startsWith(":") || file.startsWith(">>")) 
-						{
-							continue;
-						}
+						// drop any properties, keeping the file name's capitals
+						file = file.split(":")[0].trim();
 
-						file = splitAtCharacter(splitAtCharacter(file, ":").before, ">>").before.trim();
+						if (!file) continue;
 
 						switch (type)
 						{

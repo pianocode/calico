@@ -15,6 +15,10 @@ If you're interested in contributing, please don't hesitate to submit a pull req
 
 How to set up Calico, import patches, build a game, and upload everything to itch.io.
 
+**[Testing Your Game](./documentation/testing.md)**
+
+How to run a local server and playtest your game in the browser.
+
 **[Tags](./documentation/tags.md)**
 
 A list of tags offered out of the box by Calico, and an explanation of how to create your own.

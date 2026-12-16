@@ -62,18 +62,23 @@ function load(story, id = "save", format = story.options.memorycard_format)
 
 function applymostrecenttags(story, input)
 {
-	input = input.join(" #");
-
-	for (var tag of story.options.memorycard_applymostrecenttag)
+	// find the last use of each persistent tag
+	var latest = {};
+	input.forEach((tag, index) =>
 	{
-		var i = input.lastIndexOf(tag);
-		if (i === -1) return;
-		
-		tag = input.substr(i);
-		tag = (tag.split("#")[0]);
+		var name = tag.split(/:|>>/)[0].trim().toLowerCase();
+		// #playonce counts as a kind of #play
+		if (name === "playonce") name = "play";
 
-		Tags.process(story, tag.trim());
-	};
+		if (story.options.memorycard_applymostrecenttag.includes(name)) latest[name] = index;
+	});
+
+	// then apply them in the order they happened in the story,
+	// so that an old #stop doesn't silence a newer #play
+	Object.values(latest).sort((a, b) => a - b).forEach((index) =>
+	{
+		Tags.process(story, input[index].trim());
+	});
 }
 
 window.addEventListener("story patch", () => { if (storage.options.storage_format === "cookies") credits.name = "Memory Card (4 KB)"}, {once: true});
