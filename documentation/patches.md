@@ -16,6 +16,22 @@ options.memorycard_applymostrecenttag.push("play", "resume", "pause", "stop");
 
 ## parallaxframes.js
 
+Creates frames: stacks of images that move at different speeds as the player moves their mouse, or their finger on a touch screen, giving a sense of depth.
+
+Import the patch, then use `#frame` in your ink, listing the images from back to front:
+
+```
+#frame: park_bg2:2, corridor_fg3:3, park_fg2:4
+```
+
+The number after each name sets the layer's depth: the larger it is, the less the layer moves. If you leave it out, the layer's position in the list is used (1 for the first, 2 for the second, and so on). Images are found the same way as with `#image`.
+
+You can set a frame's height with the `height` option:
+
+```
+#frame: park_bg2:2, park_fg2:4 >> height: 300px
+```
+
 While `parallaxframes.js` will run without configuration, it won't display properly without some custom CSS code.
 
 The following code was used in Winter. Feel free to edit the `height` and `min-height` variables to suit.
